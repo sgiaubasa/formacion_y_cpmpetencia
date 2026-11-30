@@ -31,6 +31,7 @@ export function PlanAnualFilters({
   allEmployees,
   allTrainings,
   isSector,
+  lockedBase,
   initialSectorId,
   initialBaseOperativa,
   initialJobProfileId,
@@ -44,6 +45,7 @@ export function PlanAnualFilters({
   allEmployees: EmployeeItem[];
   allTrainings: { id: number; title: string; allSectors?: boolean; sectors?: string[] }[];
   isSector: boolean;
+  lockedBase?: string | null;
   initialSectorId?: string;
   initialBaseOperativa?: string;
   initialJobProfileId?: string;
@@ -55,7 +57,7 @@ export function PlanAnualFilters({
   const router = useRouter();
 
   const [selectedSectorId, setSelectedSectorId] = useState(initialSectorId || "");
-  const [selectedBase, setSelectedBase] = useState(initialBaseOperativa || "");
+  const [selectedBase, setSelectedBase] = useState(lockedBase || initialBaseOperativa || "");
   const [selectedJobProfileId, setSelectedJobProfileId] = useState(initialJobProfileId || "");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(initialEmployeeId || "");
   const [empSearch, setEmpSearch] = useState(initialEmpSearch || "");
@@ -200,7 +202,7 @@ export function PlanAnualFilters({
 
   const handleClearFilters = () => {
     if (!isSector) setSelectedSectorId("");
-    setSelectedBase("");
+    setSelectedBase(lockedBase || "");
     setSelectedJobProfileId("");
     setSelectedEmployeeId("");
     setEmpSearch("");
@@ -211,7 +213,7 @@ export function PlanAnualFilters({
 
   const hasAnyFilter = Boolean(
     (!isSector && selectedSectorId) ||
-      selectedBase ||
+      (!lockedBase && selectedBase) ||
       selectedJobProfileId ||
       selectedEmployeeId ||
       empSearch.trim() ||
@@ -287,25 +289,41 @@ export function PlanAnualFilters({
           </div>
         )}
 
-        {/* Sitio / Base Operativa (Dock Sud, Berazategui, Quilmes, Hudson, etc.) */}
+        {/* Sitio / Base Operativa (Dock Sud, Berazategui, Quilmes, Hudson, La Huella, etc.) */}
         <div style={{ flex: "1 1 150px" }}>
           <label className="form-label" style={{ fontSize: "0.75rem", marginBottom: "0.25rem", color: "#334155" }}>
-            2. Sitio / Base {selectedSectorId ? `(${availableBases.length})` : ""}
+            2. Sitio / Base {!lockedBase && selectedSectorId ? `(${availableBases.length})` : ""}
           </label>
-          <select
-            name="baseOperativa"
-            className="form-input"
-            value={selectedBase}
-            onChange={(e) => handleBaseChange(e.target.value)}
-            style={{ borderRadius: "8px", backgroundColor: "white", fontSize: "0.85rem" }}
-          >
-            <option value="">Todos los sitios</option>
-            {availableBases.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
+          {lockedBase ? (
+            <div
+              className="form-input"
+              style={{
+                borderRadius: "8px",
+                backgroundColor: "#f0fdfa",
+                borderColor: "#99f6e4",
+                color: "#0f766e",
+                fontWeight: 700,
+                fontSize: "0.85rem"
+              }}
+            >
+              📍 {lockedBase}
+            </div>
+          ) : (
+            <select
+              name="baseOperativa"
+              className="form-input"
+              value={selectedBase}
+              onChange={(e) => handleBaseChange(e.target.value)}
+              style={{ borderRadius: "8px", backgroundColor: "white", fontSize: "0.85rem" }}
+            >
+              <option value="">Todos los sitios</option>
+              {availableBases.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div style={{ flex: "1 1 170px" }}>

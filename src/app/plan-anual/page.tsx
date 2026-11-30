@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getForcedBaseFromSectorName } from "@/lib/auth";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getCurrentUserAssignedPeaje } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { AssignTrainingForm } from "./AssignTrainingForm";
 import { writeFile } from "fs/promises";
@@ -32,7 +32,7 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
   if (isSector && sectorRoleId) {
     const mySector = await prisma.sector.findUnique({ where: { id: sectorRoleId } });
     if (mySector) {
-      forcedBase = getForcedBaseFromSectorName(mySector.name);
+      forcedBase = await getCurrentUserAssignedPeaje(role, mySector.name);
       allowedSectors = await getAllowedSectorNames(role, mySector.name);
       const secObjs = await prisma.sector.findMany({
         where: { name: { in: allowedSectors } },
@@ -399,7 +399,22 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
     orderBy: { name: 'asc' } 
   });
   const allEmployees = rawEmployees
-    .filter((emp) => !forcedBase || emp.baseOperativa === forcedBase)
+    .filter((emp) => {
+      if (forcedBase && emp.baseOperativa !== forcedBase) return false;
+      if (isSector && sectorRoleId) {
+        const isInAllowedSector =
+          allowedSectorIds && allowedSectorIds.length > 0
+            ? allowedSectorIds.includes(emp.sectorId)
+            : emp.sectorId === sectorRoleId;
+        const isBeingTransferredToMySector = emp.pendingTransfers.some(
+          (pt) =>
+            pt.targetSectorId === sectorRoleId ||
+            (allowedSectorIds && allowedSectorIds.includes(pt.targetSectorId))
+        );
+        return isInAllowedSector || isBeingTransferredToMySector;
+      }
+      return true;
+    })
     .map((emp) => {
       const isInAllowedSector =
         isSector && allowedSectorIds && allowedSectorIds.includes(emp.sectorId);
@@ -447,6 +462,7 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
         allSectors={allSectors}
         isSector={isSector}
         sectorRoleId={sectorRoleId ?? undefined}
+        lockedBase={forcedBase}
         allTrainings={allTrainings}
         addAdHocNeed={addAdHocNeed}
       />
@@ -513,6 +529,7 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
           allEmployees={allEmployees}
           allTrainings={allTrainings}
           isSector={isSector}
+          lockedBase={forcedBase}
           initialSectorId={sectorId ? String(sectorId) : ''}
           initialBaseOperativa={baseOperativa}
           initialJobProfileId={sp.jobProfileId || ''}

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole } from "@/lib/auth";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getCurrentUserAssignedPeaje } from "@/lib/auth";
 import { eliminarTransferenciaAction } from "./actions";
 import { autoReconcileDuplicateTransferredEmployees } from "@/lib/employeeMerge";
 
@@ -17,13 +17,23 @@ export default async function TransferenciasPage() {
   let completedWhere: any = { status: "COMPLETED" };
 
   if (isSector && sectorRoleId) {
+    const mySector = await prisma.sector.findUnique({ where: { id: sectorRoleId } });
+    const forcedBase = await getCurrentUserAssignedPeaje(role, mySector?.name);
+    let targetIds = [sectorRoleId];
+    if (mySector) {
+      const allowedNames = await getAllowedSectorNames(role, mySector.name);
+      const secObjs = await prisma.sector.findMany({ where: { name: { in: allowedNames } }, select: { id: true } });
+      if (secObjs.length > 0) targetIds = secObjs.map((s) => s.id);
+    }
     pendingWhere = {
       status: "PENDING",
-      OR: [{ targetSectorId: sectorRoleId }, { sourceSectorId: sectorRoleId }]
+      OR: [{ targetSectorId: { in: targetIds } }, { sourceSectorId: { in: targetIds } }],
+      ...(forcedBase ? { employee: { baseOperativa: forcedBase } } : {})
     };
     completedWhere = {
       status: "COMPLETED",
-      OR: [{ targetSectorId: sectorRoleId }, { sourceSectorId: sectorRoleId }]
+      OR: [{ targetSectorId: { in: targetIds } }, { sourceSectorId: { in: targetIds } }],
+      ...(forcedBase ? { employee: { baseOperativa: forcedBase } } : {})
     };
   }
 

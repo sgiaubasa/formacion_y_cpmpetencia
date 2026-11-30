@@ -3,7 +3,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { BajaButton } from "@/components/BajaButton";
 import { getUniqueActiveProfiles } from "@/lib/profileUtils";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getForcedBaseFromSectorName } from "@/lib/auth";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getCurrentUserAssignedPeaje } from "@/lib/auth";
 import { BASES_OPERATIVAS, isSviaSectorOrBase } from "@/lib/constants";
 import { autoReconcileDuplicateTransferredEmployees, stripAccents } from "@/lib/employeeMerge";
 import { QuickProfileSelect, QuickBaseSelect } from "./QuickProfileSelect";
@@ -27,7 +27,7 @@ export default async function PersonalPage({
   const isComercialSector = isSector && mySectorName.toLowerCase().includes("comercial");
   const isSviaSector = isSector && isSviaSectorOrBase(mySectorName);
   const isAdminOrRRHH = ["ADMIN", "SGI", "RRHH"].includes(role);
-  const forcedBase = isSector ? getForcedBaseFromSectorName(mySectorName) : null;
+  const forcedBase = isSector ? await getCurrentUserAssignedPeaje(role, mySectorName) : null;
 
   // Permiso para dar de alta nuevo personal: Administradores/RRHH o referente de Comercial
   const canAddEmployee = isAdminOrRRHH || isComercialSector;
@@ -179,14 +179,28 @@ export default async function PersonalPage({
             <label className="form-label" style={{ fontSize: "0.75rem", marginBottom: "0.25rem" }}>
               Base Operativa
             </label>
-            <select name="baseOperativa" className="form-input" defaultValue={sp.baseOperativa || ""}>
-              <option value="">Todas las bases</option>
-              {BASES_OPERATIVAS.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
+            {forcedBase ? (
+              <div
+                className="form-input"
+                style={{
+                  backgroundColor: "#f0fdfa",
+                  borderColor: "#99f6e4",
+                  color: "#0f766e",
+                  fontWeight: 700
+                }}
+              >
+                📍 {forcedBase}
+              </div>
+            ) : (
+              <select name="baseOperativa" className="form-input" defaultValue={sp.baseOperativa || ""}>
+                <option value="">Todas las bases</option>
+                {BASES_OPERATIVAS.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div style={{ flex: "1 1 180px" }}>

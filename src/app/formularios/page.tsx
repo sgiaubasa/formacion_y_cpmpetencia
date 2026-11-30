@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames } from "@/lib/auth";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getCurrentUserAssignedPeaje } from "@/lib/auth";
 import { getOnlineFormsForSector, isOnlineTrainingMatch } from "@/lib/onlineForms";
 import { getTrainingsForSectors, buildSectorRecordSourceFilter } from "@/lib/sectorTrainings";
 import { FormulariosClient } from "./FormulariosClient";
@@ -12,12 +12,14 @@ export default async function FormulariosPage() {
 
   let allowedSectors: string[] | null = null;
   let mySectorName = "";
+  let forcedBase: string | null = null;
 
   if (isSector && sectorRoleId) {
     const mySector = await prisma.sector.findUnique({ where: { id: sectorRoleId } });
     if (mySector) {
       mySectorName = mySector.name;
       allowedSectors = await getAllowedSectorNames(role, mySector.name);
+      forcedBase = await getCurrentUserAssignedPeaje(role, mySector.name);
     }
   }
 
@@ -34,7 +36,10 @@ export default async function FormulariosPage() {
       status: "COMPLETED",
       ...(isSector && allowedSectors && allowedSectors.length > 0
         ? {
-            employee: { sector: { name: { in: allowedSectors } } },
+            employee: {
+              sector: { name: { in: allowedSectors } },
+              ...(forcedBase ? { baseOperativa: forcedBase } : {})
+            },
             ...buildSectorRecordSourceFilter(allowedSectors)
           }
         : {})

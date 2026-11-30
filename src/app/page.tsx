@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getForcedBaseFromSectorName } from "@/lib/auth";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getCurrentUserAssignedPeaje } from "@/lib/auth";
 import DashboardClient from "@/components/DashboardClient";
 
 import { getUniqueActiveProfiles } from "@/lib/profileUtils";
@@ -19,7 +19,7 @@ export default async function Home() {
       select: { name: true }
     });
     if (mySector) {
-      forcedBase = getForcedBaseFromSectorName(mySector.name);
+      forcedBase = await getCurrentUserAssignedPeaje(role, mySector.name);
       allowedSectors = await getAllowedSectorNames(role, mySector.name);
     }
   }
@@ -113,7 +113,8 @@ export default async function Home() {
         data={dashboardData} 
         sectors={sectors} 
         profiles={profiles} 
-        isSector={isSector} 
+        isSector={isSector}
+        lockedBase={forcedBase}
       />
     </div>
   );

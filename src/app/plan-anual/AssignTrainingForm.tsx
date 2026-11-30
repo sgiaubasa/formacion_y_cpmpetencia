@@ -10,6 +10,7 @@ export function AssignTrainingForm({
   allSectors,
   isSector,
   sectorRoleId,
+  lockedBase,
   allTrainings = [],
   addAdHocNeed
 }: {
@@ -18,6 +19,7 @@ export function AssignTrainingForm({
   allSectors: { id: number; name: string }[];
   isSector: boolean;
   sectorRoleId?: number;
+  lockedBase?: string | null;
   allTrainings: { id: number; title: string; allSectors?: boolean; sectors?: string[] }[];
   addAdHocNeed: (formData: FormData) => Promise<{ instructorToken?: string } | void>;
 }) {
@@ -27,7 +29,7 @@ export function AssignTrainingForm({
   const [filterSectorForAssign, setFilterSectorForAssign] = useState<string>(
     isSector && sectorRoleId ? String(sectorRoleId) : ""
   );
-  const [filterBaseForAssign, setFilterBaseForAssign] = useState<string>("");
+  const [filterBaseForAssign, setFilterBaseForAssign] = useState<string>(lockedBase || "");
   const [empSearchAssign, setEmpSearchAssign] = useState("");
   const [materialChoice, setMaterialChoice] = useState<"none" | "pdf" | "video">("none");
   const [materialLinkInput, setMaterialLinkInput] = useState("");
@@ -341,20 +343,35 @@ export function AssignTrainingForm({
             )}
 
             <div style={{ flex: "1 1 165px" }}>
-              <label className="form-label">Sitio / Base (Opcional)</label>
-              <select
-                className="form-input"
-                value={filterBaseForAssign}
-                onChange={(e) => setFilterBaseForAssign(e.target.value)}
-                style={{ borderRadius: "10px" }}
-              >
-                <option value="">Todos los sitios</option>
-                {availableBasesForAssign.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
+              <label className="form-label">Sitio / Base {lockedBase ? "" : "(Opcional)"}</label>
+              {lockedBase ? (
+                <div
+                  className="form-input"
+                  style={{
+                    borderRadius: "10px",
+                    backgroundColor: "#f0fdfa",
+                    borderColor: "#99f6e4",
+                    color: "#0f766e",
+                    fontWeight: 700
+                  }}
+                >
+                  📍 {lockedBase}
+                </div>
+              ) : (
+                <select
+                  className="form-input"
+                  value={filterBaseForAssign}
+                  onChange={(e) => setFilterBaseForAssign(e.target.value)}
+                  style={{ borderRadius: "10px" }}
+                >
+                  <option value="">Todos los sitios</option>
+                  {availableBasesForAssign.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             {assignmentType === "empleado" && (

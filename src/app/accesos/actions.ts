@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { setEfficacyEvaluatorConfig } from "@/lib/efficacyTraceability";
 import { adminResetUserPasswordAction } from "@/app/auth-actions";
+import { setUserAssignedPeaje } from "@/lib/auth";
 
 async function syncSectorMail(sectorId: number | null) {
   if (!sectorId) return;
@@ -31,6 +32,7 @@ export async function addAccess(formData: FormData) {
   const sectorId = sectorIdStr ? parseInt(sectorIdStr) : null;
   const isManager = formData.get("isManager") === "on";
   const canEvaluateEfficacy = formData.get("canEvaluateEfficacy") === "on";
+  const peaje = (formData.get("peaje") as string | null)?.trim() || "";
   const initialPassword = (formData.get("initialPassword") as string | null)?.trim() || "";
   const cleanEmail = email.toLowerCase().trim();
 
@@ -54,6 +56,8 @@ export async function addAccess(formData: FormData) {
       canEvaluate: canEvaluateEfficacy,
       fullName
     });
+
+    await setUserAssignedPeaje(cleanEmail, role === "SECTOR" ? peaje : null);
 
     if (initialPassword) {
       const passForm = new FormData();
@@ -89,6 +93,19 @@ export async function updateUserEfficacyPermission(formData: FormData) {
   revalidatePath("/accesos");
   revalidatePath("/brechas");
   revalidatePath("/plan-anual");
+}
+
+export async function updateUserPeajePermission(formData: FormData) {
+  const email = (formData.get("email") as string)?.toLowerCase().trim();
+  const peaje = (formData.get("peaje") as string | null)?.trim() || "";
+  if (!email) return;
+
+  await setUserAssignedPeaje(email, peaje || null);
+
+  revalidatePath("/accesos");
+  revalidatePath("/plan-anual");
+  revalidatePath("/personal");
+  revalidatePath("/");
 }
 
 export async function removeAccess(formData: FormData) {

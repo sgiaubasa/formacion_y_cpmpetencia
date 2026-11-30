@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentRole } from "@/lib/auth";
+import { getCurrentRole, getUserPeajeMap, getForcedBaseFromSectorName } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { addAccess, removeAccess, updateUserEfficacyPermission } from "./actions";
+import { addAccess, removeAccess, updateUserEfficacyPermission, updateUserPeajePermission } from "./actions";
 import { getConfiguredCredentialEmails } from "@/app/auth-actions";
 import { getEfficacyEvaluatorsMap, formatNameFromEmail } from "@/lib/efficacyTraceability";
+import { BASES_OPERATIVAS } from "@/lib/constants";
 import ResetPasswordButton from "./ResetPasswordButton";
 
 export default async function AccesosPage() {
@@ -30,7 +31,7 @@ export default async function AccesosPage() {
         .catch(() => {});
     }
 
-    const [users, sectores, evaluatorsMap, configuredEmails] = await Promise.all([
+    const [users, sectores, evaluatorsMap, configuredEmails, userPeajeMap] = await Promise.all([
       prisma.appUser.findMany({
         include: { sector: true },
         orderBy: { email: "asc" }
@@ -39,7 +40,8 @@ export default async function AccesosPage() {
         orderBy: { name: "asc" }
       }),
       getEfficacyEvaluatorsMap(),
-      getConfiguredCredentialEmails()
+      getConfiguredCredentialEmails(),
+      getUserPeajeMap()
     ]);
 
     const configuredEmailsSet = new Set(configuredEmails.map((e) => e.toLowerCase().trim()));
@@ -112,6 +114,18 @@ export default async function AccesosPage() {
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Peaje / Base (Opcional - solo ve su peaje)</label>
+              <select name="peaje" className="form-input">
+                <option value="">-- Todo el Sector (Todos los sitios) --</option>
+                {BASES_OPERATIVAS.map((b) => (
+                  <option key={b} value={b}>
+                    📍 {b}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Permisos Especiales</label>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", paddingTop: "0.25rem" }}>
                 <label style={{ display: "flex", alignItems: "center", cursor: "pointer", fontSize: "0.85rem" }}>
@@ -138,6 +152,7 @@ export default async function AccesosPage() {
                 <th>Correo Electrónico</th>
                 <th>Nombre y Apellido (Trazabilidad)</th>
                 <th>Rol / Sector</th>
+                <th>Peaje / Sitio Asignado</th>
                 <th>¿Apto para Medir Eficacia?</th>
                 <th>Acciones</th>
               </tr>
@@ -148,6 +163,8 @@ export default async function AccesosPage() {
                 const config = evaluatorsMap[cleanEmail];
                 const canEval = config ? config.canEvaluate : u.role === "SGI";
                 const displayFullName = config?.fullName || formatNameFromEmail(cleanEmail);
+                const assignedPeaje =
+                  userPeajeMap[cleanEmail] || getForcedBaseFromSectorName(u.sector?.name) || "";
 
                 return (
                   <tr key={u.id}>
@@ -192,6 +209,44 @@ export default async function AccesosPage() {
                       <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: "0.2rem" }}>
                         {u.role === "SECTOR" ? u.sector?.name || "-" : "Todo el Sistema"}
                       </div>
+                    </td>
+                    <td>
+                      {u.role === "SECTOR" ? (
+                        <form action={updateUserPeajePermission} style={{ display: "flex", gap: "0.35rem", alignItems: "center" }}>
+                          <input type="hidden" name="email" value={cleanEmail} />
+                          <select
+                            name="peaje"
+                            defaultValue={assignedPeaje}
+                            className="form-input"
+                            style={{
+                              padding: "0.3rem 0.5rem",
+                              fontSize: "0.8rem",
+                              maxWidth: "175px",
+                              fontWeight: assignedPeaje ? 700 : 400,
+                              color: assignedPeaje ? "#0f766e" : "#475569",
+                              backgroundColor: assignedPeaje ? "#f0fdfa" : "#ffffff",
+                              borderColor: assignedPeaje ? "#99f6e4" : "#cbd5e1"
+                            }}
+                          >
+                            <option value="">Todo el sector</option>
+                            {BASES_OPERATIVAS.map((b) => (
+                              <option key={b} value={b}>
+                                📍 {b}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="submit"
+                            className="btn btn-secondary"
+                            style={{ padding: "0.3rem 0.5rem", fontSize: "0.75rem" }}
+                            title="Guardar Peaje / Sitio asignado"
+                          >
+                            💾
+                          </button>
+                        </form>
+                      ) : (
+                        <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>Todos los sitios</span>
+                      )}
                     </td>
                     <td>
                       <form action={updateUserEfficacyPermission}>

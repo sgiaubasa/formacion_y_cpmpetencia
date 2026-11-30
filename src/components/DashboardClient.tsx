@@ -33,6 +33,7 @@ type Props = {
   sectors: { id: number; name: string }[];
   profiles: { id: number; title: string; gerencia?: string | null }[];
   isSector: boolean;
+  lockedBase?: string | null;
 };
 
 type CrossFilter = {
@@ -45,12 +46,12 @@ type CrossFilter = {
 const COLORS = ['#0078D4', '#00CC6A', '#FFB900', '#D83B01', '#E3008C', '#8E562E', '#004B8B', '#B4009E'];
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
-export default function DashboardClient({ data, sectors, profiles, isSector }: Props) {
+export default function DashboardClient({ data, sectors, profiles, isSector, lockedBase }: Props) {
   const [selectedYear, setSelectedYear] = useState<string>('Todos');
   const [selectedMonth, setSelectedMonth] = useState<string>('Todos');
   const [selectedStatus, setSelectedStatus] = useState<string>('Todos');
   const [selectedSector, setSelectedSector] = useState<string>('Todos');
-  const [selectedBases, setSelectedBases] = useState<string[]>([]);
+  const [selectedBases, setSelectedBases] = useState<string[]>(lockedBase ? [lockedBase] : []);
   const [isBaseDropdownOpen, setIsBaseDropdownOpen] = useState<boolean>(false);
   const baseDropdownRef = React.useRef<HTMLDivElement>(null);
   const [selectedProfile, setSelectedProfile] = useState<string>('Todos');
@@ -184,11 +185,15 @@ export default function DashboardClient({ data, sectors, profiles, isSector }: P
 
   // Reset dependent filters if they become invalid
   React.useEffect(() => {
+    if (lockedBase) {
+      setSelectedBases([lockedBase]);
+      return;
+    }
     setSelectedBases(prev => {
       const valid = prev.filter(b => availableBases.includes(b));
       return valid.length === prev.length ? prev : valid;
     });
-  }, [availableBases]);
+  }, [availableBases, lockedBase]);
 
   React.useEffect(() => {
     if (selectedProfile !== 'Todos' && !availableProfiles.some(p => p.id.toString() === selectedProfile)) {
@@ -427,13 +432,13 @@ export default function DashboardClient({ data, sectors, profiles, isSector }: P
             </div>
           )}
 
-          {/* Sitio / Base Operativa (Multi-selección: Dock Sud, Berazategui, Quilmes, Hudson, etc.) */}
+          {/* Sitio / Base Operativa (Multi-selección o Fijo al Peaje del usuario) */}
           <div ref={baseDropdownRef} style={{ position: 'relative' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
               <label style={{ fontSize: '0.875rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
-                Sitio / Base {selectedSector !== 'Todos' ? `(${availableBases.length})` : ''}
+                Sitio / Base {!lockedBase && selectedSector !== 'Todos' ? `(${availableBases.length})` : ''}
               </label>
-              {selectedBases.length > 0 && (
+              {!lockedBase && selectedBases.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setSelectedBases([])}
@@ -444,33 +449,48 @@ export default function DashboardClient({ data, sectors, profiles, isSector }: P
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsBaseDropdownOpen(prev => !prev)}
-              className="form-input"
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                cursor: 'pointer',
-                backgroundColor: '#ffffff',
-                fontWeight: selectedBases.length > 0 ? 600 : 400,
-                color: selectedBases.length > 0 ? '#004B8B' : 'inherit'
-              }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {selectedBases.length === 0
-                  ? 'Todos los sitios'
-                  : selectedBases.length === 1
-                    ? selectedBases[0]
-                    : `${selectedBases.length} sitios seleccionados`}
-              </span>
-              <span style={{ fontSize: '0.75rem', marginLeft: '0.4rem', color: '#64748b' }}>
-                {isBaseDropdownOpen ? '▲' : '▼'}
-              </span>
-            </button>
+            {lockedBase ? (
+              <div
+                className="form-input"
+                style={{
+                  width: '100%',
+                  backgroundColor: '#f0fdfa',
+                  borderColor: '#99f6e4',
+                  color: '#0f766e',
+                  fontWeight: 700
+                }}
+              >
+                📍 {lockedBase}
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsBaseDropdownOpen(prev => !prev)}
+                  className="form-input"
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    backgroundColor: '#ffffff',
+                    fontWeight: selectedBases.length > 0 ? 600 : 400,
+                    color: selectedBases.length > 0 ? '#004B8B' : 'inherit'
+                  }}
+                >
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {selectedBases.length === 0
+                      ? 'Todos los sitios'
+                      : selectedBases.length === 1
+                        ? selectedBases[0]
+                        : `${selectedBases.length} sitios seleccionados`}
+                  </span>
+                  <span style={{ fontSize: '0.75rem', marginLeft: '0.4rem', color: '#64748b' }}>
+                    {isBaseDropdownOpen ? '▲' : '▼'}
+                  </span>
+                </button>
 
             {isBaseDropdownOpen && (
               <div
@@ -585,6 +605,8 @@ export default function DashboardClient({ data, sectors, profiles, isSector }: P
                   </span>
                 ))}
               </div>
+            )}
+              </>
             )}
           </div>
 

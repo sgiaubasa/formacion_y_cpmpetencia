@@ -1,7 +1,61 @@
 import { cookies } from "next/headers";
+import { prisma } from "./prisma";
 import { getForcedBaseFromSectorName } from "./constants";
 
 export { getForcedBaseFromSectorName };
+
+const USER_PEAJE_SETTING_ID = "user_peaje_restrictions_v1";
+
+export async function getUserPeajeMap(): Promise<Record<string, string>> {
+  try {
+    const setting = await prisma.appSetting.findUnique({
+      where: { id: USER_PEAJE_SETTING_ID }
+    });
+    if (!setting?.value) return {};
+    const parsed = JSON.parse(setting.value);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function setUserAssignedPeaje(email: string, peaje?: string | null): Promise<void> {
+  const cleanEmail = (email || "").toLowerCase().trim();
+  if (!cleanEmail) return;
+  const map = await getUserPeajeMap();
+  const cleanPeaje = (peaje || "").trim();
+  if (cleanPeaje) {
+    map[cleanEmail] = cleanPeaje;
+  } else {
+    delete map[cleanEmail];
+  }
+  await prisma.appSetting.upsert({
+    where: { id: USER_PEAJE_SETTING_ID },
+    update: { value: JSON.stringify(map) },
+    create: {
+      id: USER_PEAJE_SETTING_ID,
+      value: JSON.stringify(map),
+      description: "Restricción de Peaje / Base Operativa por usuario"
+    }
+  });
+}
+
+export async function getCurrentUserAssignedPeaje(
+  role: string,
+  mySectorName?: string | null
+): Promise<string | null> {
+  if (role === "SGI" || role === "RRHH" || role === "ADMIN") return null;
+  try {
+    const email = (await getUserEmail()).toLowerCase().trim();
+    const map = await getUserPeajeMap();
+    if (email && map[email]) {
+      return map[email];
+    }
+  } catch {
+    // ignore
+  }
+  return getForcedBaseFromSectorName(mySectorName);
+}
 
 export async function getCurrentRole() {
   const cookieStore = await cookies();
