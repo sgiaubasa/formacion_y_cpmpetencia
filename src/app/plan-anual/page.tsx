@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames } from "@/lib/auth";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getForcedBaseFromSectorName } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { AssignTrainingForm } from "./AssignTrainingForm";
 import { writeFile } from "fs/promises";
@@ -28,9 +28,11 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
 
   let allowedSectors: string[] | null = null;
   let allowedSectorIds: number[] | null = null;
+  let forcedBase: string | null = null;
   if (isSector && sectorRoleId) {
     const mySector = await prisma.sector.findUnique({ where: { id: sectorRoleId } });
     if (mySector) {
+      forcedBase = getForcedBaseFromSectorName(mySector.name);
       allowedSectors = await getAllowedSectorNames(role, mySector.name);
       const secObjs = await prisma.sector.findMany({
         where: { name: { in: allowedSectors } },
@@ -45,7 +47,7 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const q = sp.q || '';
   const empName = sp.empName?.trim() || '';
-  const baseOperativa = sp.baseOperativa || '';
+  const baseOperativa = forcedBase || sp.baseOperativa || '';
   
   const rawSectorId = sp.sectorId ? parseInt(sp.sectorId) : undefined;
   const sectorId = isSector ? sectorRoleId : rawSectorId;
@@ -251,8 +253,16 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
       }
     } else if (assignmentType === "puesto") {
       const profileId = parseInt(formData.get("jobProfileId") as string);
+      const targetBase = (formData.get("targetBaseOperativa") as string | null)?.trim() || forcedBase || "";
+      const filterSectorStr = (formData.get("filterSectorId") as string | null)?.trim() || "";
       if (profileId) {
-        const emps = await prisma.employee.findMany({ where: { jobProfileId: profileId, isActive: true } });
+        const whereEmp: any = { jobProfileId: profileId, isActive: true };
+        if (targetBase) whereEmp.baseOperativa = targetBase;
+        if (filterSectorStr) whereEmp.sectorId = parseInt(filterSectorStr, 10);
+        else if (isSector && allowedSectorIds && allowedSectorIds.length > 0) {
+          whereEmp.sectorId = { in: allowedSectorIds };
+        }
+        const emps = await prisma.employee.findMany({ where: whereEmp });
         for (const e of emps) {
           const created = await prisma.employeeTrainingRecord.create({
             data: {
@@ -271,8 +281,11 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
       }
     } else if (assignmentType === "sector") {
       const sectorIdVal = parseInt(formData.get("targetSectorId") as string);
+      const targetBase = (formData.get("targetBaseOperativa") as string | null)?.trim() || forcedBase || "";
       if (sectorIdVal) {
-        const emps = await prisma.employee.findMany({ where: { sectorId: sectorIdVal, isActive: true } });
+        const whereEmp: any = { sectorId: sectorIdVal, isActive: true };
+        if (targetBase) whereEmp.baseOperativa = targetBase;
+        const emps = await prisma.employee.findMany({ where: whereEmp });
         for (const e of emps) {
           const created = await prisma.employeeTrainingRecord.create({
             data: {
@@ -385,21 +398,29 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
     },
     orderBy: { name: 'asc' } 
   });
-  const allEmployees = rawEmployees.map((emp) => {
-    const isBeingTransferredToMySector =
-      isSector &&
-      sectorRoleId &&
-      emp.sectorId !== sectorRoleId &&
-      emp.pendingTransfers.some((pt) => pt.targetSectorId === sectorRoleId);
-    return {
-      id: emp.id,
-      name: isBeingTransferredToMySector ? `${emp.name} (En Transferencia)` : emp.name,
-      legajo: emp.legajo,
-      baseOperativa: emp.baseOperativa,
-      sectorId: isBeingTransferredToMySector ? sectorRoleId! : emp.sectorId,
-      jobProfileId: emp.jobProfileId
-    };
-  });
+  const allEmployees = rawEmployees
+    .filter((emp) => !forcedBase || emp.baseOperativa === forcedBase)
+    .map((emp) => {
+      const isInAllowedSector =
+        isSector && allowedSectorIds && allowedSectorIds.includes(emp.sectorId);
+      const isBeingTransferredToMySector =
+        isSector &&
+        sectorRoleId &&
+        !isInAllowedSector &&
+        emp.pendingTransfers.some(
+          (pt) =>
+            pt.targetSectorId === sectorRoleId ||
+            (allowedSectorIds && allowedSectorIds.includes(pt.targetSectorId))
+        );
+      return {
+        id: emp.id,
+        name: isBeingTransferredToMySector ? `${emp.name} (En Transferencia)` : emp.name,
+        legajo: emp.legajo,
+        baseOperativa: emp.baseOperativa,
+        sectorId: isInAllowedSector || isBeingTransferredToMySector ? (sectorRoleId ?? emp.sectorId) : emp.sectorId,
+        jobProfileId: emp.jobProfileId
+      };
+    });
   const allSectors = await prisma.sector.findMany({
     select: { id: true, name: true },
     orderBy: { name: 'asc' }

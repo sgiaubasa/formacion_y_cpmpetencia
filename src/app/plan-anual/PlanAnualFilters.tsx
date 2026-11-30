@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { BASES_OPERATIVAS } from "@/lib/constants";
+import { BASES_OPERATIVAS, matchesSectorAndGerencia } from "@/lib/constants";
 import { getUniqueCanonicalTopics } from "@/lib/canonicalTrainings";
 
 interface EmployeeItem {
@@ -78,7 +78,9 @@ export function PlanAnualFilters({
     return BASES_OPERATIVAS;
   }, [selectedSectorId, allEmployees]);
 
-  // 2. Filtrar puestos según el sector elegido y la base operativa
+  // 2. Filtrar puestos según el sector elegido y la base operativa:
+  // Si se elige un sitio (ej. La Huella, Madariaga, Mar Chiquita, Maipu), el Plan y los Empleados
+  // filtran solo por ese sitio, pero en Perfiles de Puesto se ven TODOS los perfiles del sector (Operaciones SVIA).
   const filteredJobProfiles = useMemo(() => {
     let pool = allEmployees;
     if (selectedSectorId) {
@@ -97,15 +99,22 @@ export function PlanAnualFilters({
       return allJobProfiles.filter(
         (jp) =>
           profileIds.has(jp.id) ||
-          (selectedSectorObj &&
-            !selectedBase &&
-            jp.gerencia &&
-            jp.gerencia.toLowerCase().trim() === selectedSectorObj.name.toLowerCase().trim())
+          (selectedSectorObj && matchesSectorAndGerencia(selectedSectorObj.name, jp.gerencia))
       );
     }
 
     if (selectedBase) {
-      return allJobProfiles.filter((jp) => profileIds.has(jp.id));
+      const baseSectorIds = new Set(pool.map((e) => e.sectorId));
+      const baseSectorNames = allSectors
+        .filter((s) => baseSectorIds.has(s.id))
+        .map((s) => s.name);
+
+      return allJobProfiles.filter(
+        (jp) =>
+          profileIds.has(jp.id) ||
+          matchesSectorAndGerencia(selectedBase, jp.gerencia) ||
+          baseSectorNames.some((secName) => matchesSectorAndGerencia(secName, jp.gerencia))
+      );
     }
 
     return allJobProfiles;

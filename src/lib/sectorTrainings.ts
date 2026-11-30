@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getCanonicalTrainingName } from "@/lib/canonicalTrainings";
+import { matchesSectorAndGerencia } from "@/lib/constants";
 
 export interface TopicSectorAssignment {
   allSectors: boolean; // Si true, el tema está habilitado para todos los sectores de AUBASA
@@ -98,14 +99,13 @@ export async function getTrainingsForSectors(
   }
 
   // Para usuarios de Sector: buscamos los temas relevantes a su área
-  const [profileRequirements, sectorRecords, legacySetting] = await Promise.all([
+  const [allProfileRequirements, sectorRecords, legacySetting] = await Promise.all([
     prisma.requirement.findMany({
-      where: {
+      include: {
         jobProfile: {
-          gerencia: { in: allowedSectors }
+          select: { gerencia: true }
         }
-      },
-      select: { trainingId: true }
+      }
     }),
     prisma.employeeTrainingRecord.findMany({
       where: {
@@ -120,6 +120,10 @@ export async function getTrainingsForSectors(
       where: { id: "sector_created_trainings" }
     }).catch(() => null)
   ]);
+
+  const profileRequirements = allProfileRequirements.filter((r) =>
+    allowedSectors.some((sec) => matchesSectorAndGerencia(sec, r.jobProfile?.gerencia))
+  );
 
   const requiredTrainingIds = new Set(profileRequirements.map((r) => r.trainingId));
 

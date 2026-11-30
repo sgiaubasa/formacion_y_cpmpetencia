@@ -13,6 +13,23 @@ export default async function AccesosPage() {
       redirect("/"); // Solo SGI puede ver esta página
     }
 
+    // Asegurar que las estaciones de Operaciones SVIA existan como opciones de acceso por estación
+    const sviaStationSectors = [
+      "Operaciones SVIA - La Huella",
+      "Operaciones SVIA - Madariaga",
+      "Operaciones SVIA - Mar Chiquita",
+      "Operaciones SVIA - Maipu"
+    ];
+    for (const stName of sviaStationSectors) {
+      await prisma.sector
+        .upsert({
+          where: { name: stName },
+          update: {},
+          create: { name: stName, password: "123", role: "USER" }
+        })
+        .catch(() => {});
+    }
+
     const [users, sectores, evaluatorsMap, configuredEmails] = await Promise.all([
       prisma.appUser.findMany({
         include: { sector: true },

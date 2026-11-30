@@ -1,26 +1,28 @@
 import { prisma } from "./prisma";
+import { matchesSectorAndGerencia } from "./constants";
 
 export async function getUniqueActiveProfiles(allowedSectors?: string[] | null) {
-  const whereClause: any = { isActive: true, status: "VIGENTE" };
-  if (allowedSectors && allowedSectors.length > 0) {
-    whereClause.gerencia = { in: allowedSectors };
-  }
-
   const perfiles = await prisma.jobProfile.findMany({
-    where: whereClause,
+    where: { isActive: true },
     select: {
       id: true,
       title: true,
       gerencia: true
     },
-    orderBy: { title: 'asc' }
+    orderBy: { title: "asc" }
   });
 
-  // Filter out duplicates by title (keep the first one encountered which will be alphabetical by title, though here we just want one unique entry per title)
+  const matchingProfiles =
+    allowedSectors && allowedSectors.length > 0
+      ? perfiles.filter((p) =>
+          allowedSectors.some((sec) => matchesSectorAndGerencia(sec, p.gerencia))
+        )
+      : perfiles;
+
   const uniqueProfiles = [];
   const titlesSeen = new Set<string>();
 
-  for (const p of perfiles) {
+  for (const p of matchingProfiles) {
     if (!titlesSeen.has(p.title)) {
       titlesSeen.add(p.title);
       uniqueProfiles.push(p);

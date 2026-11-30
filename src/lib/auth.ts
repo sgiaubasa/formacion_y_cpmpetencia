@@ -1,4 +1,7 @@
 import { cookies } from "next/headers";
+import { getForcedBaseFromSectorName } from "./constants";
+
+export { getForcedBaseFromSectorName };
 
 export async function getCurrentRole() {
   const cookieStore = await cookies();
@@ -36,6 +39,13 @@ export async function getAllowedSectorNames(role: string, mySectorName: string):
 
   if (["Asistencia Vial", "CCM", "Seguridad Patrimonial"].includes(mySectorName)) {
     return [mySectorName, "Gerencia de Prevencion y Seguridad Integral"];
+  }
+
+  // Si es una estación/base específica de SVIA (La Huella, Madariaga, Mar Chiquita, Maipu),
+  // su sector de personal es Gerencia de Operaciones SVIA (filtrado luego por su baseOperativa)
+  const forcedBase = getForcedBaseFromSectorName(mySectorName);
+  if (forcedBase) {
+    return Array.from(new Set([mySectorName, "Gerencia de Operaciones SVIA", "Operaciones SVIA"]));
   }
 
   return [mySectorName];

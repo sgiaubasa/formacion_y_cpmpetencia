@@ -2,7 +2,7 @@
 
 import { useState, useRef, useMemo } from "react";
 import { uploadFileZeroEgress, DEFAULT_ONEDRIVE_FOLDER_URL } from "@/lib/cloudStorage";
-import { matchesSectorAndGerencia } from "@/components/SectorAndProfileSelects";
+import { BASES_OPERATIVAS, matchesSectorAndGerencia } from "@/lib/constants";
 
 export function AssignTrainingForm({
   allEmployees,
@@ -13,7 +13,7 @@ export function AssignTrainingForm({
   allTrainings = [],
   addAdHocNeed
 }: {
-  allEmployees: { id: number; name: string; legajo: string; sectorId: number }[];
+  allEmployees: { id: number; name: string; legajo: string; sectorId: number; baseOperativa?: string | null }[];
   allJobProfiles: { id: number; title: string; gerencia?: string | null }[];
   allSectors: { id: number; name: string }[];
   isSector: boolean;
@@ -27,6 +27,7 @@ export function AssignTrainingForm({
   const [filterSectorForAssign, setFilterSectorForAssign] = useState<string>(
     isSector && sectorRoleId ? String(sectorRoleId) : ""
   );
+  const [filterBaseForAssign, setFilterBaseForAssign] = useState<string>("");
   const [empSearchAssign, setEmpSearchAssign] = useState("");
   const [materialChoice, setMaterialChoice] = useState<"none" | "pdf" | "video">("none");
   const [materialLinkInput, setMaterialLinkInput] = useState("");
@@ -58,6 +59,26 @@ export function AssignTrainingForm({
   const filteredSectors =
     isSector && sectorRoleId ? allSectors.filter((s) => s.id === sectorRoleId) : allSectors;
 
+  const availableBasesForAssign = useMemo(() => {
+    const secId =
+      isSector && sectorRoleId
+        ? sectorRoleId
+        : filterSectorForAssign
+        ? parseInt(filterSectorForAssign, 10)
+        : null;
+    if (!secId) return BASES_OPERATIVAS;
+    const basesInSec = new Set<string>();
+    allEmployees.forEach((e) => {
+      if (e.sectorId === secId && e.baseOperativa) {
+        basesInSec.add(e.baseOperativa);
+      }
+    });
+    if (basesInSec.size > 0) {
+      return Array.from(basesInSec).sort((a, b) => a.localeCompare(b, "es"));
+    }
+    return BASES_OPERATIVAS;
+  }, [allEmployees, isSector, sectorRoleId, filterSectorForAssign]);
+
   const filteredEmployees = useMemo(() => {
     const secId =
       isSector && sectorRoleId
@@ -74,6 +95,7 @@ export function AssignTrainingForm({
 
     return allEmployees.filter((e) => {
       if (secId && e.sectorId !== secId) return false;
+      if (filterBaseForAssign && e.baseOperativa !== filterBaseForAssign) return false;
       if (qTokens.length > 0) {
         const hay = `${e.name} ${e.legajo}`
           .normalize("NFD")
@@ -83,7 +105,7 @@ export function AssignTrainingForm({
       }
       return true;
     });
-  }, [allEmployees, isSector, sectorRoleId, filterSectorForAssign, empSearchAssign]);
+  }, [allEmployees, isSector, sectorRoleId, filterSectorForAssign, filterBaseForAssign, empSearchAssign]);
 
   const filteredJobProfiles = useMemo(() => {
     const secId =
@@ -92,11 +114,17 @@ export function AssignTrainingForm({
         : filterSectorForAssign
         ? parseInt(filterSectorForAssign, 10)
         : null;
-    if (!secId) return allJobProfiles;
-    const secObj = allSectors.find((s) => s.id === secId);
-    if (!secObj) return allJobProfiles;
-    return allJobProfiles.filter((p) => matchesSectorAndGerencia(secObj.name, p.gerencia));
-  }, [allJobProfiles, allSectors, isSector, sectorRoleId, filterSectorForAssign]);
+    if (secId) {
+      const secObj = allSectors.find((s) => s.id === secId);
+      if (secObj) {
+        return allJobProfiles.filter((p) => matchesSectorAndGerencia(secObj.name, p.gerencia));
+      }
+    }
+    if (filterBaseForAssign) {
+      return allJobProfiles.filter((p) => matchesSectorAndGerencia(filterBaseForAssign, p.gerencia));
+    }
+    return allJobProfiles;
+  }, [allJobProfiles, allSectors, isSector, sectorRoleId, filterSectorForAssign, filterBaseForAssign]);
 
   const availableTrainingsForForm = useMemo(() => {
     if (isSector) return allTrainings;
@@ -128,6 +156,12 @@ export function AssignTrainingForm({
       const formData = new FormData(e.currentTarget);
       formData.set("instructorName", instructorName.trim());
       formData.set("instructorSignatureMode", instructorSignatureMode);
+      if (filterBaseForAssign) {
+        formData.set("targetBaseOperativa", filterBaseForAssign);
+      }
+      if (filterSectorForAssign) {
+        formData.set("filterSectorId", filterSectorForAssign);
+      }
 
       if (assignmentType === "empleado") {
         selectedEmployeeIds.forEach((id) => {
@@ -290,7 +324,10 @@ export function AssignTrainingForm({
                 <select
                   className="form-input"
                   value={filterSectorForAssign}
-                  onChange={(e) => setFilterSectorForAssign(e.target.value)}
+                  onChange={(e) => {
+                    setFilterSectorForAssign(e.target.value);
+                    setFilterBaseForAssign("");
+                  }}
                   style={{ borderRadius: "10px" }}
                 >
                   <option value="">Todos los sectores</option>
@@ -302,6 +339,23 @@ export function AssignTrainingForm({
                 </select>
               </div>
             )}
+
+            <div style={{ flex: "1 1 165px" }}>
+              <label className="form-label">Sitio / Base (Opcional)</label>
+              <select
+                className="form-input"
+                value={filterBaseForAssign}
+                onChange={(e) => setFilterBaseForAssign(e.target.value)}
+                style={{ borderRadius: "10px" }}
+              >
+                <option value="">Todos los sitios</option>
+                {availableBasesForAssign.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {assignmentType === "empleado" && (
               <div style={{ flex: "1 1 220px" }}>

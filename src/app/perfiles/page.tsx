@@ -4,6 +4,7 @@ import { BorrarPerfilButton } from "@/components/BorrarPerfilButton";
 import { enviarARevision, aprobarPerfil, borrarPerfil, devolverAAdmin } from "./actions";
 
 import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames } from "@/lib/auth";
+import { matchesSectorAndGerencia } from "@/lib/constants";
 
 export default async function PerfilesPage({ searchParams }: { searchParams: Promise<{ gerencia?: string }> }) {
   const sp = await searchParams;
@@ -21,29 +22,43 @@ export default async function PerfilesPage({ searchParams }: { searchParams: Pro
     }
   }
 
-  const whereClause: any = { isActive: true };
-  if (allowedSectors) {
-    whereClause.gerencia = { in: allowedSectors };
-  } else if (gerenciaFilter) {
-    whereClause.gerencia = gerenciaFilter;
-  }
+  const [allPerfiles, allSectores] = await Promise.all([
+    prisma.jobProfile.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        title: true,
+        gerencia: true,
+        status: true,
+        conocimientosEsp: true
+      },
+      orderBy: { title: "asc" }
+    }),
+    prisma.sector.findMany({
+      select: { name: true },
+      orderBy: { name: "asc" }
+    })
+  ]);
 
-  const perfiles = await prisma.jobProfile.findMany({
-    where: whereClause,
-    select: {
-      id: true,
-      title: true,
-      gerencia: true,
-      status: true,
-      conocimientosEsp: true
+  const perfiles = allPerfiles.filter((perfil) => {
+    if (allowedSectors && allowedSectors.length > 0) {
+      return allowedSectors.some((sec) => matchesSectorAndGerencia(sec, perfil.gerencia));
     }
+    if (gerenciaFilter) {
+      return (
+        perfil.gerencia === gerenciaFilter ||
+        matchesSectorAndGerencia(gerenciaFilter, perfil.gerencia)
+      );
+    }
+    return true;
   });
 
-  const uniqueGerencias = await prisma.jobProfile.findMany({
-    select: { gerencia: true },
-    distinct: ['gerencia'],
-    where: { gerencia: { not: null }, isActive: true }
-  });
+  const filterSectorOptions = Array.from(
+    new Set([
+      ...allSectores.map((s) => s.name),
+      ...allPerfiles.map((p) => p.gerencia).filter((g): g is string => Boolean(g))
+    ])
+  ).sort((a, b) => a.localeCompare(b, "es"));
 
   return (
     <div>
@@ -62,7 +77,7 @@ export default async function PerfilesPage({ searchParams }: { searchParams: Pro
             <label style={{ fontWeight: 'bold', color: 'var(--primary-color)' }}>Filtrar por Sector:</label>
             <select name="gerencia" className="form-input" defaultValue={gerenciaFilter} style={{ maxWidth: '300px' }}>
               <option value="">Todos los Sectores</option>
-              {uniqueGerencias.map(g => g.gerencia ? <option key={g.gerencia} value={g.gerencia}>{g.gerencia}</option> : null)}
+              {filterSectorOptions.map(g => <option key={g} value={g}>{g}</option>)}
             </select>
             <button type="submit" className="btn btn-primary">Aplicar Filtro</button>
             {gerenciaFilter && <Link href="/perfiles" className="btn btn-secondary">Limpiar</Link>}

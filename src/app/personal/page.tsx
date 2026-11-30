@@ -3,9 +3,10 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { BajaButton } from "@/components/BajaButton";
 import { getUniqueActiveProfiles } from "@/lib/profileUtils";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames } from "@/lib/auth";
-import { BASES_OPERATIVAS } from "@/lib/constants";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getForcedBaseFromSectorName } from "@/lib/auth";
+import { BASES_OPERATIVAS, isSviaSectorOrBase } from "@/lib/constants";
 import { autoReconcileDuplicateTransferredEmployees, stripAccents } from "@/lib/employeeMerge";
+import { QuickProfileSelect, QuickBaseSelect } from "./QuickProfileSelect";
 
 export default async function PersonalPage({
   searchParams
@@ -24,14 +25,16 @@ export default async function PersonalPage({
     mySectorName = mySector?.name || "";
   }
   const isComercialSector = isSector && mySectorName.toLowerCase().includes("comercial");
+  const isSviaSector = isSector && isSviaSectorOrBase(mySectorName);
   const isAdminOrRRHH = ["ADMIN", "SGI", "RRHH"].includes(role);
+  const forcedBase = isSector ? getForcedBaseFromSectorName(mySectorName) : null;
 
   // Permiso para dar de alta nuevo personal: Administradores/RRHH o referente de Comercial
   const canAddEmployee = isAdminOrRRHH || isComercialSector;
 
   const q = sp.q || "";
   const jobFilter = sp.jobProfileId ? parseInt(sp.jobProfileId) : undefined;
-  const baseFilter = sp.baseOperativa || undefined;
+  const baseFilter = forcedBase || sp.baseOperativa || undefined;
   const userSelectedSectorFilter = sp.sectorId ? parseInt(sp.sectorId) : undefined;
 
   let allowedSectorIds: number[] | undefined = undefined;
@@ -246,7 +249,11 @@ export default async function PersonalPage({
             ) : (
               empleados.map((emp) => {
                 const isEmpComercial = emp.sector.name.toLowerCase().includes("comercial");
-                const canModifyThisEmp = isAdminOrRRHH || (isComercialSector && isEmpComercial);
+                const isEmpSvia = isSviaSectorOrBase(emp.sector.name) || isSviaSectorOrBase(emp.baseOperativa);
+                const canModifyThisEmp =
+                  isAdminOrRRHH ||
+                  (isComercialSector && isEmpComercial) ||
+                  (isSviaSector && isEmpSvia);
 
                 return (
                   <tr key={emp.id}>
@@ -278,14 +285,28 @@ export default async function PersonalPage({
                       )}
                     </td>
                     <td>
-                      {emp.baseOperativa ? (
+                      {canModifyThisEmp && !forcedBase ? (
+                        <QuickBaseSelect
+                          employeeId={emp.id}
+                          currentProfileId={emp.jobProfile?.id ?? null}
+                          currentBase={emp.baseOperativa}
+                        />
+                      ) : emp.baseOperativa ? (
                         <span style={{ fontWeight: 500, color: "#334155" }}>📍 {emp.baseOperativa}</span>
                       ) : (
                         <span style={{ color: "var(--text-secondary)", fontSize: "0.85rem" }}>-</span>
                       )}
                     </td>
                     <td>
-                      {emp.jobProfile?.title ? (
+                      {canModifyThisEmp ? (
+                        <QuickProfileSelect
+                          employeeId={emp.id}
+                          sectorName={emp.sector.name}
+                          baseOperativa={emp.baseOperativa}
+                          currentProfileId={emp.jobProfile?.id ?? null}
+                          allProfiles={perfiles}
+                        />
+                      ) : emp.jobProfile?.title ? (
                         <span className="badge badge-success">{emp.jobProfile.title}</span>
                       ) : (
                         <span style={{ color: "var(--text-secondary)", fontSize: "0.875rem" }}>Sin asignar</span>

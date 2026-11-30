@@ -2,6 +2,9 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { matchesSectorAndGerencia } from "@/lib/constants";
+
+export { matchesSectorAndGerencia };
 
 interface SectorItem {
   id: number;
@@ -12,47 +15,6 @@ interface ProfileItem {
   id: number;
   title: string;
   gerencia?: string | null;
-}
-
-function normalizeStr(s: string): string {
-  return (s || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
-}
-
-function cleanGerenciaName(s: string): string {
-  return normalizeStr(s)
-    .replace(/^(gerencia\s+de\s+|subgerencia\s+de\s+|sector\s+de\s+|gerencia\s+|subgerencia\s+|sector\s+)/g, "")
-    .trim();
-}
-
-export function matchesSectorAndGerencia(sectorName: string, profileGerencia?: string | null): boolean {
-  if (!sectorName || !profileGerencia) return false;
-  const sNorm = cleanGerenciaName(sectorName);
-  const gNorm = cleanGerenciaName(profileGerencia);
-  if (sNorm === gNorm) return true;
-  if (sNorm.includes(gNorm) || gNorm.includes(sNorm)) return true;
-
-  // Sector SVIA (comprende puestos de Operaciones/Peaje y de Asistencia Vial/Prevención en el Corredor del Atlántico)
-  if (/svia/i.test(sectorName)) {
-    if (/operacion|prevencion|seguridad|asistencia|svia|peaje/i.test(profileGerencia)) {
-      return true;
-    }
-  }
-
-  // Agrupación de Prevención y Seguridad Integral con sus subsectores (Asistencia Vial, CCM, Seguridad Patrimonial)
-  const isPrevSector = /prevencion|seguridad|asistencia|monitoreo|ccm/i.test(sectorName);
-  const isPrevGerencia = /prevencion|seguridad|asistencia|monitoreo|ccm/i.test(profileGerencia);
-  if (isPrevSector && isPrevGerencia) return true;
-
-  // Agrupación de Operaciones (Operaciones, Peaje, etc.)
-  const isOpSector = /operacion|peaje/i.test(sectorName);
-  const isOpGerencia = /operacion|peaje/i.test(profileGerencia);
-  if (isOpSector && isOpGerencia) return true;
-
-  return false;
 }
 
 export function SectorAndProfileSelects({

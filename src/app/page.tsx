@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames } from "@/lib/auth";
+import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames, getForcedBaseFromSectorName } from "@/lib/auth";
 import DashboardClient from "@/components/DashboardClient";
 
 import { getUniqueActiveProfiles } from "@/lib/profileUtils";
@@ -12,12 +12,14 @@ export default async function Home() {
   const sectorRoleId = await getSectorIdFromRole(role);
 
   let allowedSectors: string[] | null = null;
+  let forcedBase: string | null = null;
   if (isSector && sectorRoleId) {
     const mySector = await prisma.sector.findUnique({
       where: { id: sectorRoleId },
       select: { name: true }
     });
     if (mySector) {
+      forcedBase = getForcedBaseFromSectorName(mySector.name);
       allowedSectors = await getAllowedSectorNames(role, mySector.name);
     }
   }
@@ -32,9 +34,12 @@ export default async function Home() {
   // Filter records based on role (RRHH/SGI/Admin sees all, Sector sees only their sector and trainings of their sector)
   const whereClause: any = (isSector && sectorRoleId)
     ? {
-        employee: allowedSectors && allowedSectors.length > 0
-          ? { sector: { name: { in: allowedSectors } } }
-          : { sectorId: sectorRoleId },
+        employee: {
+          ...(allowedSectors && allowedSectors.length > 0
+            ? { sector: { name: { in: allowedSectors } } }
+            : { sectorId: sectorRoleId }),
+          ...(forcedBase ? { baseOperativa: forcedBase } : {})
+        },
         ...buildSectorRecordSourceFilter(allowedSectors)
       }
     : {};

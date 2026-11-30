@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getUniqueActiveProfiles } from "@/lib/profileUtils";
 import { getCurrentRole, isSectorRole, getSectorIdFromRole, getAllowedSectorNames } from "@/lib/auth";
 import { DeleteEmployeeButton } from "./DeleteEmployeeButton";
-import { BASES_OPERATIVAS, formatEmployeeName } from "@/lib/constants";
+import { BASES_OPERATIVAS, formatEmployeeName, isSviaSectorOrBase } from "@/lib/constants";
 import { SectorAndProfileSelects } from "@/components/SectorAndProfileSelects";
 import { mergeTwoEmployees } from "@/lib/employeeMerge";
 
@@ -28,6 +28,7 @@ export default async function EditarPersonalPage({
   }
 
   const isComercialSector = isSector && mySector?.name.toLowerCase().includes('comercial');
+  const isSviaSector = isSector && isSviaSectorOrBase(mySector?.name);
   const isAdminOrRRHH = ['ADMIN', 'SGI', 'RRHH'].includes(role);
 
   const empleado = await prisma.employee.findUnique({
@@ -52,9 +53,11 @@ export default async function EditarPersonalPage({
     return <div>Empleado no encontrado</div>;
   }
 
-  // Restricción de permisos: si es usuario sectorial, SOLO puede modificar si es Comercial y el empleado es de Comercial
+  // Restricción de permisos: si es usuario sectorial, puede modificar si es Comercial o SVIA sobre su propio personal
   if (isSector) {
-    if (!isComercialSector || !empleado.sector.name.toLowerCase().includes('comercial') || empleado.sectorId !== mySectorId) {
+    const canEditComercial = isComercialSector && empleado.sector.name.toLowerCase().includes('comercial') && empleado.sectorId === mySectorId;
+    const canEditSvia = isSviaSector && (isSviaSectorOrBase(empleado.sector.name) || isSviaSectorOrBase(empleado.baseOperativa));
+    if (!canEditComercial && !canEditSvia) {
       redirect('/personal');
     }
   }

@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts';
-import { BASES_OPERATIVAS } from '@/lib/constants';
+import { BASES_OPERATIVAS, matchesSectorAndGerencia } from '@/lib/constants';
 import { getUniqueCanonicalTopics } from '@/lib/canonicalTrainings';
 
 type DashboardData = {
@@ -110,24 +110,31 @@ export default function DashboardClient({ data, sectors, profiles, isSector }: P
     return map[sectorName] || sectorName;
   };
 
-  // Cascading logic for Profiles (depends on Sector and Base Operativa)
+  // Cascading logic for Profiles (depends on Sector and Base Operativa):
+  // Aunque se elija un sitio específico (ej. La Huella, Madariaga, Mar Chiquita, Maipu),
+  // el selector de Perfil de Puesto muestra TODOS los perfiles del sector (Operaciones SVIA).
   const availableProfiles = useMemo(() => {
     if (selectedSector === 'Todos') {
       if (selectedBases.length === 0) return profiles;
       const baseProfileIds = new Set<number>();
+      const baseSectorNames = new Set<string>();
       data.forEach(d => {
-        if (d.baseOperativa && selectedBases.includes(d.baseOperativa) && d.profileId) {
-          baseProfileIds.add(d.profileId);
+        if (d.baseOperativa && selectedBases.includes(d.baseOperativa)) {
+          if (d.profileId) baseProfileIds.add(d.profileId);
+          if (d.sectorName) baseSectorNames.add(d.sectorName);
         }
       });
-      return profiles.filter(p => baseProfileIds.has(p.id));
+      return profiles.filter(p =>
+        baseProfileIds.has(p.id) ||
+        selectedBases.some(b => matchesSectorAndGerencia(b, p.gerencia)) ||
+        Array.from(baseSectorNames).some(secName => matchesSectorAndGerencia(secName, p.gerencia))
+      );
     }
     
     const sectorObj = sectors.find(s => s.id.toString() === selectedSector);
     const sectorName = sectorObj?.name || "";
     const mappedGerencia = getGerenciaForSector(sectorName);
     
-    // Si además filtró por base operativa, cruzamos con la base
     const sectorDataProfileIds = new Set<number>();
     data.forEach(d => {
       if (d.sectorId.toString() === selectedSector) {
@@ -137,12 +144,13 @@ export default function DashboardClient({ data, sectors, profiles, isSector }: P
       }
     });
 
-    if (selectedBases.length > 0) {
-      return profiles.filter(p => sectorDataProfileIds.has(p.id));
-    }
-
-    const staticProfiles = profiles.filter(p => p.gerencia === mappedGerencia || p.gerencia === sectorName);
-    if (staticProfiles.length > 0) return staticProfiles;
+    const matchedProfiles = profiles.filter(p =>
+      sectorDataProfileIds.has(p.id) ||
+      p.gerencia === mappedGerencia ||
+      p.gerencia === sectorName ||
+      matchesSectorAndGerencia(sectorName, p.gerencia)
+    );
+    if (matchedProfiles.length > 0) return matchedProfiles;
     
     return profiles.filter(p => sectorDataProfileIds.has(p.id));
   }, [profiles, data, selectedSector, selectedBases, sectors]);
