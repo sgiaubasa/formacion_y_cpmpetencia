@@ -8,6 +8,7 @@ export function SidebarNav({ isSector, role }: { isSector: boolean; role: string
 
   const links = [
     { href: "/", label: "Dashboard", icon: "📊" },
+    { href: "/aplicaciones", label: "Otras Aplicaciones", icon: "📱" },
     { href: "/personal", label: "Personal (Legajos)", icon: "👤" },
     { href: "/perfiles", label: "Perfiles de Puesto", icon: "💼" },
     ...(!isSector ? [{ href: "/brechas", label: "Cambio de Puesto", icon: "📝" }] : []),

@@ -134,8 +134,8 @@ export async function authenticateUserAction(email: string, password: string) {
     }
 
     const cookieStore = await cookies();
-    cookieStore.set("activeRole", role, { path: "/", sameSite: "lax" });
-    cookieStore.set("userEmail", cleanEmail, { path: "/", sameSite: "lax" });
+    cookieStore.set("activeRole", role, { path: "/", sameSite: "none", secure: true });
+    cookieStore.set("userEmail", cleanEmail, { path: "/", sameSite: "none", secure: true });
 
     return {
       ok: true,

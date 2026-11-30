@@ -89,8 +89,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             alert("Tu acceso ha sido revocado o no tenés permisos para ingresar al sistema.");
             return;
           }
-          Cookies.set("activeRole", role, { path: "/" });
-          Cookies.set("userEmail", savedEmail, { path: "/" });
+          Cookies.set("activeRole", role, { path: "/", sameSite: "None", secure: true });
+          Cookies.set("userEmail", savedEmail, { path: "/", sameSite: "None", secure: true });
           try {
             localStorage.setItem(
               SESSION_STORAGE_KEY,
@@ -145,8 +145,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok || !res.user) {
         setError(res.error || "Correo o contraseña incorrectos");
       } else {
-        Cookies.set("activeRole", res.user.role, { path: "/" });
-        Cookies.set("userEmail", res.user.email, { path: "/" });
+        Cookies.set("activeRole", res.user.role, { path: "/", sameSite: "None", secure: true });
+        Cookies.set("userEmail", res.user.email, { path: "/", sameSite: "None", secure: true });
         try {
           localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(res.user));
         } catch {
