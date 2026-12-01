@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { getCanonicalTrainingName } from "./canonicalTrainings";
 
 export interface OnlineFormQuestion {
   id: string;
@@ -40,11 +41,19 @@ export function cleanTrainingTopic(s: string): string {
   return normalizeTrainingStr(s)
     .replace(/\baubasa\b/g, "")
     .replace(/\bcapacitacion\b/g, "")
+    .replace(/\bnro\b/g, "")
+    .replace(/\bnumero\b/g, "")
+    .replace(/\bn\b/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 export function isOnlineTrainingMatch(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const canA = getCanonicalTrainingName(a);
+  const canB = getCanonicalTrainingName(b);
+  if (canA && canB && canA === canB) return true;
+
   const normA = cleanTrainingTopic(a);
   const normB = cleanTrainingTopic(b);
   if (!normA || !normB) return false;

@@ -105,46 +105,41 @@ export default async function PlanAnualPage({ searchParams }: { searchParams: Pr
     statusWhere = { status: statusFilter };
   }
 
-  // Si el usuario seleccionó un tema canónico, buscamos por subcadenas clave para abarcar variantes históricas sin perder nada
+  // Búsqueda inteligente de tema: insensible a tildes/mayúsculas/puntuación (ej. "Tránsito" = "Transito")
+  // y unificada con el nombre canónico (ej. "Ley Nacional de Tránsito N° 24449" encuentra "Ley Nacional de Transito 24449").
   let trainingFilterWhere: any = {};
   if (q.trim()) {
     const qClean = q.trim();
-    // Búsqueda inteligente por palabras clave principales si es un título largo
-    if (qClean.toLowerCase().includes("identificaci") && qClean.toLowerCase().includes("peligro")) {
-      trainingFilterWhere = {
-        trainingName: { contains: "identificaci", mode: "insensitive" }
-      };
-    } else if (qClean.toLowerCase().includes("autoprotecci") || qClean.toLowerCase().includes("focos")) {
-      trainingFilterWhere = {
-        trainingName: { contains: "autoprotecci", mode: "insensitive" }
-      };
-    } else if (qClean.toLowerCase().includes("eléctrico") || qClean.toLowerCase().includes("electrico")) {
-      if (qClean.toLowerCase().includes("oficina")) {
-        trainingFilterWhere = {
-          OR: [
-            { trainingName: { contains: "oficina", mode: "insensitive" } },
-            { trainingName: { contains: "eléctrico en oficinas", mode: "insensitive" } },
-            { trainingName: { contains: "eléctricos oficina", mode: "insensitive" } }
-          ]
-        };
-      } else {
-        trainingFilterWhere = {
-          trainingName: { contains: "eléctric", mode: "insensitive" }
-        };
+    const qCanonical = getCanonicalTrainingName(qClean);
+    const normalizeTopic = (s: string) =>
+      stripAccents(s)
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\bnro\b|\bnumero\b|\bn\b/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const qNorm = normalizeTopic(qClean);
+
+    const distinctRecords = await prisma.employeeTrainingRecord.findMany({
+      distinct: ["trainingName"],
+      select: { trainingName: true }
+    });
+
+    const matchedNames = distinctRecords
+      .map((r) => r.trainingName)
+      .filter((tn) => {
+        if (!tn) return false;
+        if (getCanonicalTrainingName(tn) === qCanonical) return true;
+        const tnNorm = normalizeTopic(tn);
+        if (!tnNorm || !qNorm) return false;
+        if (tnNorm === qNorm || tnNorm.includes(qNorm)) return true;
+        return false;
+      });
+
+    trainingFilterWhere = {
+      trainingName: {
+        in: matchedNames.length > 0 ? matchedNames : ["__NO_MATCH__"]
       }
-    } else if (qClean.toLowerCase().includes("carga") || qClean.toLowerCase().includes("ergonom")) {
-      trainingFilterWhere = {
-        trainingName: { contains: "ergonom", mode: "insensitive" }
-      };
-    } else if (qClean.toLowerCase().includes("itinere")) {
-      trainingFilterWhere = {
-        trainingName: { contains: "itinere", mode: "insensitive" }
-      };
-    } else {
-      trainingFilterWhere = {
-        trainingName: { contains: qClean, mode: "insensitive" }
-      };
-    }
+    };
   }
 
   const globalFilters = {
