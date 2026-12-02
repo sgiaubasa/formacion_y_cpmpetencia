@@ -5,6 +5,7 @@ import DashboardClient from "@/components/DashboardClient";
 import { getUniqueActiveProfiles } from "@/lib/profileUtils";
 import { buildSectorRecordSourceFilter } from "@/lib/sectorTrainings";
 import { getCanonicalTrainingName } from "@/lib/canonicalTrainings";
+import { getBaseOperativaVariants } from "@/lib/constants";
 
 export default async function Home() {
   const role = await getCurrentRole();
@@ -38,7 +39,7 @@ export default async function Home() {
           ...(allowedSectors && allowedSectors.length > 0
             ? { sector: { name: { in: allowedSectors } } }
             : { sectorId: sectorRoleId }),
-          ...(forcedBase ? { baseOperativa: forcedBase } : {})
+          ...(forcedBase ? { baseOperativa: { in: getBaseOperativaVariants(forcedBase) } } : {})
         },
         ...buildSectorRecordSourceFilter(allowedSectors)
       }

@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts';
-import { BASES_OPERATIVAS, matchesSectorAndGerencia } from '@/lib/constants';
+import { BASES_OPERATIVAS, matchesSectorAndGerencia, getBaseOperativaVariants } from '@/lib/constants';
 import { getUniqueCanonicalTopics } from '@/lib/canonicalTrainings';
 
 type DashboardData = {
@@ -111,6 +111,15 @@ export default function DashboardClient({ data, sectors, profiles, isSector, loc
     return map[sectorName] || sectorName;
   };
 
+  const matchesSelectedBases = (empBase?: string | null) => {
+    if (selectedBases.length === 0) return true;
+    if (!empBase) return false;
+    return selectedBases.some(sel => {
+      const variants = getBaseOperativaVariants(sel).map(v => v.toLowerCase());
+      return variants.includes(empBase.toLowerCase().trim());
+    });
+  };
+
   // Cascading logic for Profiles (depends on Sector and Base Operativa):
   // Aunque se elija un sitio específico (ej. La Huella, Madariaga, Mar Chiquita, Maipu),
   // el selector de Perfil de Puesto muestra TODOS los perfiles del sector (Operaciones SVIA).
@@ -120,7 +129,7 @@ export default function DashboardClient({ data, sectors, profiles, isSector, loc
       const baseProfileIds = new Set<number>();
       const baseSectorNames = new Set<string>();
       data.forEach(d => {
-        if (d.baseOperativa && selectedBases.includes(d.baseOperativa)) {
+        if (matchesSelectedBases(d.baseOperativa)) {
           if (d.profileId) baseProfileIds.add(d.profileId);
           if (d.sectorName) baseSectorNames.add(d.sectorName);
         }
@@ -139,7 +148,7 @@ export default function DashboardClient({ data, sectors, profiles, isSector, loc
     const sectorDataProfileIds = new Set<number>();
     data.forEach(d => {
       if (d.sectorId.toString() === selectedSector) {
-        if (selectedBases.length === 0 || (d.baseOperativa && selectedBases.includes(d.baseOperativa))) {
+        if (selectedBases.length === 0 || matchesSelectedBases(d.baseOperativa)) {
           if (d.profileId) sectorDataProfileIds.add(d.profileId);
         }
       }
@@ -162,7 +171,7 @@ export default function DashboardClient({ data, sectors, profiles, isSector, loc
     data.forEach(d => {
       let pass = true;
       if (selectedSector !== 'Todos' && d.sectorId.toString() !== selectedSector) pass = false;
-      if (selectedBases.length > 0 && (!d.baseOperativa || !selectedBases.includes(d.baseOperativa))) pass = false;
+      if (!matchesSelectedBases(d.baseOperativa)) pass = false;
       if (selectedProfile !== 'Todos' && d.profileId?.toString() !== selectedProfile) pass = false;
       if (pass) emps.add(d.employeeName);
     });
@@ -175,7 +184,7 @@ export default function DashboardClient({ data, sectors, profiles, isSector, loc
     data.forEach(d => {
       let pass = true;
       if (selectedSector !== 'Todos' && d.sectorId.toString() !== selectedSector) pass = false;
-      if (selectedBases.length > 0 && (!d.baseOperativa || !selectedBases.includes(d.baseOperativa))) pass = false;
+      if (!matchesSelectedBases(d.baseOperativa)) pass = false;
       if (selectedProfile !== 'Todos' && d.profileId?.toString() !== selectedProfile) pass = false;
       if (selectedEmployee !== 'Todos' && d.employeeName !== selectedEmployee) pass = false;
       if (pass && d.trainingName) rawTopics.push(d.trainingName);
@@ -218,7 +227,7 @@ export default function DashboardClient({ data, sectors, profiles, isSector, loc
     return data.filter(d => {
       let pass = true;
       if (selectedSector !== 'Todos' && d.sectorId.toString() !== selectedSector) pass = false;
-      if (selectedBases.length > 0 && (!d.baseOperativa || !selectedBases.includes(d.baseOperativa))) pass = false;
+      if (!matchesSelectedBases(d.baseOperativa)) pass = false;
       if (selectedProfile !== 'Todos' && d.profileId?.toString() !== selectedProfile) pass = false;
       if (selectedEmployee !== 'Todos' && d.employeeName !== selectedEmployee) pass = false;
 

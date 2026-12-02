@@ -42,7 +42,24 @@ export function getForcedBaseFromSectorName(sectorName?: string | null): string 
   if (norm.includes("madariaga")) return "Madariaga";
   if (norm.includes("mar chiquita")) return "Mar Chiquita";
   if (norm.includes("maipu")) return "Maipu";
+  if (norm.includes("samborombon")) return "Samborombón";
+  if (norm.includes("dock sud")) return "Dock Sud";
+  if (norm.includes("hudson")) return "Hudson";
+  if (norm.includes("bernal")) return "Bernal";
+  if (norm.includes("quilmes")) return "Quilmes";
+  if (norm.includes("berazategui")) return "Berazategui";
   return null;
+}
+
+export function getBaseOperativaVariants(base?: string | null): string[] {
+  if (!base) return [];
+  const norm = normalizeText(base).replace(/^gral\.?\s*/, "");
+  if (norm.includes("maipu")) return ["Maipu", "Maipú", "MAIPU", "MAIPÚ"];
+  if (norm.includes("madariaga")) return ["Madariaga", "Gral. Madariaga", "General Madariaga", "MADARIAGA"];
+  if (norm.includes("samborombon")) return ["Samborombón", "Samborombon", "SAMBOROMBON", "SAMBOROMBÓN"];
+  if (norm.includes("la huella")) return ["La Huella", "LA HUELLA"];
+  if (norm.includes("mar chiquita")) return ["Mar Chiquita", "MAR CHIQUITA"];
+  return [base.trim()];
 }
 
 export function isSviaSectorOrBase(name?: string | null): boolean {
